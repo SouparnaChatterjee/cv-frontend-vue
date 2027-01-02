@@ -462,6 +462,7 @@ const plotArea = {
             this.canvas.width = 0
             this.canvas.height = 0
             showCanvas.value = false
+            useTimingDiagramPanelStore().setLog('', '')
             return
         }
         showCanvas.value = true

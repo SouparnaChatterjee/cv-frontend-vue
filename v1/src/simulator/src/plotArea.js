@@ -466,6 +466,7 @@ const plotArea = {
             if (simulatorMobileStore.showCanvas) {
                 simulatorMobileStore.showCanvas = false
             }
+            useTimingDiagramPanelStore().setLog('', '')
             return
         }
 
