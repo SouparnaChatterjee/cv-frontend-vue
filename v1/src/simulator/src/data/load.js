@@ -9,6 +9,7 @@ import {
 } from '../engine'
 import { updateRestrictedElementsInScope } from '../restrictedElementDiv'
 import { simulationArea } from '../simulationArea'
+import { changeClockEnable } from '../sequential'
 
 import { loadSubCircuit } from '../subcircuit'
 import { scheduleBackup } from './backupCircuit'
@@ -18,7 +19,7 @@ import { generateId } from '../utils'
 import modules from '../modules'
 import { oppositeDirection } from '../canvasApi'
 import plotArea from '../plotArea'
-import { TestbenchData } from '#/simulator/src/testbench'
+import { TestbenchData, syncTestbenchWithScope } from '#/simulator/src/testbench'
 import { SimulatorStore } from '#/store/SimulatorStore/SimulatorStore'
 import { toRefs } from 'vue'
 import { moduleList } from '../metadata'
@@ -56,7 +57,11 @@ function loadModule(data, scope) {
         data.labelDirection || oppositeDirection[fixDirection[obj.direction]]
 
     // Sets delay
-    obj.propagationDelay = data.propagationDelay || obj.propagationDelay
+    if (data.propagationDelay === 0) {
+        obj.propagationDelay = 0
+    } else {
+        obj.propagationDelay = data.propagationDelay || obj.propagationDelay
+    }
     obj.fixDirection()
 
     // Restore other values
@@ -107,7 +112,7 @@ function removeBugNodes(scope = globalScope) {
 /**
  * Function to load a full circuit
  * @param {Scope} scope
- * @param {JSON} data
+ * @param {Object} data
  * @category data
  */
 export function loadScope(scope, data) {
@@ -150,7 +155,7 @@ export function loadScope(scope, data) {
 
     // If Test exists, then restore
     if (data.testbenchData) {
-        globalScope.testbenchData = new TestbenchData(
+        scope.testbenchData = new TestbenchData(
             data.testbenchData.testData,
             data.testbenchData.currentGroup,
             data.testbenchData.currentCase
@@ -210,7 +215,9 @@ export default function load(data) {
     const { circuit_list } = toRefs(simulatorStore)
 
     if (!data) {
-        setProjectName(__projectName)
+        if (typeof __projectName !== 'undefined') {
+            setProjectName(__projectName)
+        }
         return
     }
 
@@ -261,8 +268,9 @@ export default function load(data) {
 
     // Restore clock
     simulationArea.changeClockTime(data.timePeriod || 500)
-    simulationArea.clockEnabled =
+    changeClockEnable(
         data.clockEnabled === undefined ? true : data.clockEnabled
+    )
 
     if (!embed) {
         showProperties(simulationArea.lastSelected)
@@ -283,6 +291,7 @@ export default function load(data) {
 
     // Switch to last focussedCircuit
     if (data.focussedCircuit) switchCircuit(String(data.focussedCircuit))
+    if (!embed) syncTestbenchWithScope(globalScope)
 
     updateSimulationSet(true)
     updateCanvasSet(true)

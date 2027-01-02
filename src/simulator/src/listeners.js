@@ -38,6 +38,9 @@ import logixFunction from './data'
 import { listen } from '@tauri-apps/api/event'
 import { useSimulatorMobileStore } from '#/store/simulatorMobileStore'
 import { toRefs } from 'vue'
+import { fitToSelection } from './canvasApi'
+// Fit viewport to currently selected elements (viewport-only, no simulation logic)
+
 
 const unit = 10
 let listenToSimulator = true
@@ -56,14 +59,36 @@ let timeout;
 let lastTap = 0;
 
 /**
- *
- * @param {event} e
- * function for double click or double tap
+ * Returns the current selection context:
+ * - multiple selection if present
+ * - otherwise last selected element
+ * - empty array if nothing is selected
+ */
+export function getSelectedElements() {
+    if (
+        simulationArea.multipleObjectSelections &&
+        simulationArea.multipleObjectSelections.length > 0
+    ) {
+        return simulationArea.multipleObjectSelections
+    }
+
+    if (simulationArea.lastSelected) {
+        return [simulationArea.lastSelected]
+    }
+
+    return []
+}
+
+/**
+ * Handles double click or double tap on the simulation canvas.
+ * @param {Event} e - originating event
+ * @category listeners
  */
 function onDoubleClickorTap(e) {
     updateCanvasSet(true);
     if (simulationArea.lastSelected && simulationArea.lastSelected.dblclick !== undefined) {
         simulationArea.lastSelected.dblclick();
+        updateSimulationSet(true);
     } else if (!simulationArea.shiftDown) {
         simulationArea.multipleObjectSelections = [];
     }
@@ -147,7 +172,7 @@ export function pinchZoom(e, globalScope) {
     const RawX = (centreX - rect.left) * DPR;
     const RawY = (centreY - rect.top) * DPR;
     const Xf = Math.round(((RawX - globalScope.ox) / globalScope.scale) / unit);
-    const Yf = Math.round(((RawY - globalScope.ox) / globalScope.scale) / unit);
+    const Yf = Math.round(((RawY - globalScope.oy) / globalScope.scale) / unit);
     const currCentreX = Math.round(Xf / unit) * unit;
     const currCentreY = Math.round(Yf / unit) * unit;
     globalScope.ox = Math.round(currCentreX * (globalScope.scale - oldScale));
@@ -395,13 +420,7 @@ export default function startListeners() {
 
             if (listenToSimulator) {
                 // If mouse is focusing on input element, then override any action
-                if (
-                    document.activeElement.tagName == 'INPUT' ||
-                    simulationArea.mouseRawX < 0 ||
-                    simulationArea.mouseRawY < 0 ||
-                    simulationArea.mouseRawX > width ||
-                    simulationArea.mouseRawY > height
-                ) {
+                if (document.activeElement.tagName == 'INPUT') {
                     return
                 }
                 // HACK TO REMOVE FOCUS ON PROPERTIES
@@ -419,36 +438,54 @@ export default function startListeners() {
                     simulationArea.controlDown = true
                 }
 
-                // zoom in (+)
-                if (
-                    (simulationArea.controlDown &&
-                        (e.keyCode == 187 || e.keyCode == 171)) ||
-                    e.keyCode == 107
-                ) {
-                    e.preventDefault()
-                    ZoomIn()
-                }
-                // zoom out (-)
-                if (
-                    (simulationArea.controlDown &&
-                        (e.keyCode == 189 || e.keyCode == 173)) ||
-                    e.keyCode == 109
-                ) {
-                    e.preventDefault()
-                    ZoomOut()
-                }
-
-                if (
-                    simulationArea.mouseRawX < 0 ||
-                    simulationArea.mouseRawY < 0 ||
-                    simulationArea.mouseRawX > width ||
-                    simulationArea.mouseRawY > height
-                )
-                    return
-
                 scheduleUpdate(1)
                 updateCanvasSet(true)
                 wireToBeCheckedSet(1)
+
+                if (
+                    !(
+                        simulationArea.mouseRawX < 0 ||
+                        simulationArea.mouseRawY < 0 ||
+                        simulationArea.mouseRawX > width ||
+                        simulationArea.mouseRawY > height
+                    )
+                ) {
+                    // zoom in (+)
+                    if (
+                        (simulationArea.controlDown &&
+                            (e.keyCode == 187 || e.keyCode == 171)) ||
+                        e.keyCode == 107
+                    ) {
+                        e.preventDefault()
+                        ZoomIn()
+                    }
+                    // zoom out (-)
+                    if (
+                        (simulationArea.controlDown &&
+                            (e.keyCode == 189 || e.keyCode == 173)) ||
+                        e.keyCode == 109
+                    ) {
+                        e.preventDefault()
+                        ZoomOut()
+                    }
+
+                    // Fit view to selection (F)
+                    // Guard: skip this shortcut if a component is actively handling keyboard input
+                    if (
+                        (e.key === 'f' || e.key === 'F') &&
+                        !(
+                            simulationArea.lastSelected &&
+                            simulationArea.lastSelected.keyDown
+                        )
+                    ) {
+                        e.preventDefault()
+                        fitToSelection(getSelectedElements())
+                        updateCanvasSet(true)
+                        gridUpdateSet(true)
+                        scheduleUpdate(1)
+                        return
+                    }
+                }
 
                 if (
                     simulationArea.lastSelected &&
@@ -460,6 +497,7 @@ export default function startListeners() {
                         e.key.toString() == 'Enter'
                     ) {
                         simulationArea.lastSelected.keyDown(e.key.toString())
+                        updateSimulationSet(true)
                         e.cancelBubble = true
                         e.returnValue = false
 
@@ -478,6 +516,7 @@ export default function startListeners() {
                 ) {
                     if (e.key.toString().length == 1) {
                         simulationArea.lastSelected.keyDown2(e.key.toString())
+                        updateSimulationSet(true)
                         return
                     }
                 }
@@ -491,9 +530,18 @@ export default function startListeners() {
                         e.key.toString() != 'Delete'
                     ) {
                         simulationArea.lastSelected.keyDown3(e.key.toString())
+                        updateSimulationSet(true)
                         return
                     }
                 }
+
+                if (
+                    simulationArea.mouseRawX < 0 ||
+                    simulationArea.mouseRawY < 0 ||
+                    simulationArea.mouseRawX > width ||
+                    simulationArea.mouseRawY > height
+                )
+                    return
 
                 if (e.keyCode == 16) {
                     simulationArea.shiftDown = true
@@ -712,7 +760,14 @@ export default function startListeners() {
     }
 }
 
+/**
+ * Adjusts the maximum width of tabs in the tabs bar based on current window
+ * and sidebar dimensions to prevent layout overflow.
+ * @category listeners
+ */
 function resizeTabs() {
+    const $ = window.$
+    if (!$ || !$('body').length) return
     const $windowsize = $('body').width()
     const $sideBarsize = $('.side').width()
     const $maxwidth = $windowsize - $sideBarsize

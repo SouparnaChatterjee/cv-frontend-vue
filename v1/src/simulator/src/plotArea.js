@@ -4,7 +4,7 @@ import { join, downloadDir } from '@tauri-apps/api/path';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { isTauri } from '@tauri-apps/api/core'
 import { useSimulatorMobileStore } from '#/store/simulatorMobileStore'
-import { toRefs } from 'vue'
+import { useTimingDiagramPanelStore } from '#/store/timingDiagramPanelStore'
 
 var DPR = window.devicePixelRatio || 1
 
@@ -50,7 +50,6 @@ function getCycleStartX(cycleNumber) {
 }
 
 /**
- * @type {Object} plotArea
  * @category plotArea
  */
 const plotArea = {
@@ -111,7 +110,7 @@ const plotArea = {
     },
     // download as image
     download() {
-        if(isTauri()){
+        if (isTauri()) {
             this.downloadImageDesktop()
             return
         }
@@ -162,9 +161,17 @@ const plotArea = {
     // Setup function, called on page load
     setup() {
         this.canvas = document.getElementById('plotArea')
+        // Guard against null canvas (may be unmounted in Verilog mode)
+        if (!this.canvas) return
         if (!embed) {
             this.ctx = this.canvas.getContext('2d')
         }
+
+        // Clear any existing interval to prevent duplicates on remount
+        if (this.timeOutPlot) {
+            clearInterval(this.timeOutPlot)
+        }
+
         this.timeOutPlot = setInterval(() => {
             plotArea.plot()
         }, frameInterval)
@@ -186,7 +193,7 @@ const plotArea = {
     calibrate() {
         var recommendedUnit = Math.max(20, Math.round(this.unitUsed * 3))
         this.cycleUnit = recommendedUnit
-        $('#timing-diagram-units').val(recommendedUnit)
+        useTimingDiagramPanelStore().cycleUnits = recommendedUnit
         this.reset()
     },
     // Get current time in clock cycles
@@ -209,21 +216,19 @@ const plotArea = {
         var unitUsed = this.unitUsed
         var units = this.cycleUnit
         var utilization = Math.round((unitUsed * 10000) / units) / 100
-        $('#timing-diagram-log').html(
-            `Utilization: ${Math.round(unitUsed)} Units (${utilization}%)`
-        )
-        if (utilization >= 90 || utilization <= 10) {
-            var recommendedUnit = Math.max(20, Math.round(unitUsed * 3))
-            $('#timing-diagram-log').append(
-                ` Recommended Units: ${recommendedUnit}`
-            )
-            $('#timing-diagram-log').css('background-color', dangerColor)
-            if (utilization >= 100) {
-                this.clear()
-                return
-            }
-        } else {
-            $('#timing-diagram-log').css('background-color', normalColor)
+
+        const isAbnormal = utilization >= 90 || utilization <= 10
+        const recommendedUnit = isAbnormal ? Math.max(20, Math.round(unitUsed * 3)) : null
+        const targetColor = isAbnormal ? dangerColor : normalColor
+        const logText = isAbnormal
+            ? `Utilization: ${Math.round(unitUsed)} Units (${utilization}%) Recommended Units: ${recommendedUnit}`
+            : `Utilization: ${Math.round(unitUsed)} Units (${utilization}%)`
+
+        useTimingDiagramPanelStore().setLog(logText, targetColor)
+
+        if (utilization >= 100) {
+            this.clear()
+            return
         }
 
         var width = this.width
@@ -250,8 +255,10 @@ const plotArea = {
     },
     render() {
         var { width, height } = this
-        this.canvas.height = height
-        this.canvas.width = width
+        const canvasHeight = Math.trunc(height)
+        const canvasWidth = Math.trunc(width)
+        if (this.canvas.height !== canvasHeight) this.canvas.height = canvasHeight
+        if (this.canvas.width !== canvasWidth) this.canvas.width = canvasWidth
         var endTime = this.getCurrentTime()
         // Reset canvas
         this.clear()
@@ -439,16 +446,45 @@ const plotArea = {
     },
     // Driver function to render and update
     plot() {
-        const simulatorMobileStore = useSimulatorMobileStore()
-        const { showCanvas } = toRefs(simulatorMobileStore)
         if (embed) return
-        if (globalScope.Flag.length === 0) {
-            this.canvas.width = 0
-            this.canvas.height = 0
-            showCanvas.value = false
+        if (typeof globalScope === 'undefined' || !globalScope) return
+
+        // Keep utilization sampling active even when panel is hidden or idle
+        this.unitUsed = Math.max(
+            this.unitUsed,
+            simulationArea.simulationQueue.time
+        )
+
+        const simulatorMobileStore = useSimulatorMobileStore()
+
+        // Guard against idle polling when no flags exist in circuit
+        if (!globalScope.Flag || globalScope.Flag.length === 0) {
+            if (this.canvas) {
+                if (this.canvas.width !== 0) this.canvas.width = 0
+                if (this.canvas.height !== 0) this.canvas.height = 0
+            }
+            if (simulatorMobileStore.showCanvas) {
+                simulatorMobileStore.showCanvas = false
+            }
             return
         }
-       showCanvas.value = true
+
+        // Check if canvas is available (may be unmounted in Verilog mode)
+        if (!this.canvas) {
+            this.canvas = document.getElementById('plotArea')
+            if (this.canvas && !embed) {
+                this.ctx = this.canvas.getContext('2d')
+            }
+        }
+        if (!this.canvas) return
+
+        // Check panel container visibility (avoid checking canvas directly since mobile v-show uses showCanvas)
+        const container = document.getElementById('plot') || this.canvas.parentElement || this.canvas
+        if (document.hidden || container.offsetParent === null) return
+
+        if (!simulatorMobileStore.showCanvas) {
+            simulatorMobileStore.showCanvas = true
+        }
 
         this.update()
         this.render()

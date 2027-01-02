@@ -13,7 +13,7 @@
 
     <!-- --------------------------------------------------------------------------------------------- -->
     <!-- Circuit Elements Panel -->
-    <ElementsPanel v-if="!simulatorMobileStore.showMobileView"/>
+    <ElementsPanel v-if="!simulatorMobileStore.showMobileView && !simulatorMobileStore.isVerilog"/>
     <!-- --------------------------------------------------------------------------------------------- -->
 
     <!-- --------------------------------------------------------------------------------------------- -->
@@ -23,12 +23,12 @@
 
     <!-- --------------------------------------------------------------------------------------------- -->
     <!-- Timing Diagram Panel -->
-    <TimingDiagramPanel v-if="!simulatorMobileStore.showMobileView" />
+    <TimingDiagramPanel v-if="!simulatorMobileStore.showMobileView && !simulatorMobileStore.isVerilog" />
     <!-- --------------------------------------------------------------------------------------------- -->
 
     <!-- --------------------------------------------------------------------------------------------- -->
     <!-- Testbench -->
-    <TestBenchPanel v-if="!simulatorMobileStore.showMobileView" />
+    <TestBenchPanel v-show="!simulatorMobileStore.showMobileView" />
     <!-- --------------------------------------------------------------------------------------------- -->
     <TestBenchCreator v-if="!simulatorMobileStore.showMobileView" />
     <!-- --------------------------------------------------------------------------------------------- -->
@@ -43,11 +43,9 @@
 
     <!-- --------------------------------------------------------------------------------------------- -->
     <!-- Verilog Editor Panel -->
-    <VerilogEditorPanel v-if="!simulatorMobileStore.showMobileView" />
+    <VerilogEditorPanel v-show="!simulatorMobileStore.showMobileView || simulatorMobileStore.isVerilog" />
 
-    <div id="code-window" class="code-window">
-        <textarea id="codeTextArea"></textarea>
-    </div>
+
     <VerilogEditorPanelMobile v-if="simulatorMobileStore.showMobileView && simulatorMobileStore.showVerilogPanel" />
     <!-- --------------------------------------------------------------------------------------------- -->
 
@@ -93,41 +91,7 @@
                     width: 100%;
                     height: 100%;
                 "></canvas>
-            <canvas
-                    id="simulationArea"
-                    style="
-                    position: absolute;
-                    left: 0;
-                    top: 0;
-                    z-index: 1;
-                    width: 100%;
-                    height: 100%;
-                    "
-                    @touchstart="(e) => {
-                        simulationArea.touch = true;
-                        panStart(e)
-                    }"
-                    @touchend="(e) => {
-                        simulationArea.touch = true;
-                        panStop(e)
-                    }"
-                    @touchmove="(e) => {
-                        simulationArea.touch = true;
-                        panMove(e)
-                    }"
-                    @mousedown="(e) => {
-                        simulationArea.touch = false;
-                        panStart(e)
-                    }"
-                    @mousemove="(e) => {
-                        simulationArea.touch = false;
-                        panMove(e)
-                    }"
-                    @mouseup="(e) => {
-                        simulationArea.touch = false;
-                        panStop(e)
-                    }"
-            ></canvas>
+            <SimulatorCanvas />
             <div id="miniMap">
                 <canvas id="miniMapArea" style="position: absolute; left: 0; top: 0; z-index: 3"></canvas>
             </div>
@@ -269,9 +233,9 @@ import QuickButtonMobile from './Navbar/QuickButton/QuickButtonMobile.vue'
 import TimingDiagramMobile from './Panels/TimingDiagramPanel/TimingDiagramMobile.vue'
 import ElementsPanelMobile from './Panels/ElementsPanel/ElementsPanelMobile.vue'
 import PropertiesPanelMobile from './Panels/PropertiesPanel/PropertiesPanelMobile.vue'
+import SimulatorCanvas from './SimulatorCanvas.vue'
 import { simulationArea } from '#/simulator/src/simulationArea'
 import { paste } from '#/simulator/src/events'
-import  { panStart, panMove, panStop } from '#/simulator/src/listeners'
 import { useSimulatorMobileStore } from '#/store/simulatorMobileStore'
 import { useState } from '#/store/SimulatorStore/state'
 import { reactive, ref, watch } from 'vue'

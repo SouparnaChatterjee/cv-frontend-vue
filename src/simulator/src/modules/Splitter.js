@@ -87,6 +87,18 @@ export default class Splitter extends CircuitElement {
 
     /**
      * @memberof Splitter
+     * function to change bitwidth of the element
+     * the outputs keep the widths given by the split
+     * @param {number} bitWidth - new bitwidth
+     */
+    newBitWidth(bitWidth) {
+        if (bitWidth < 1) return
+        this.bitWidth = bitWidth
+        this.inp1.bitWidth = bitWidth
+    }
+
+    /**
+     * @memberof Splitter
      * fn to remove proporgation delay.
      * @return {JSON}
      */
@@ -269,7 +281,10 @@ export default class Splitter extends CircuitElement {
                 bitCount = parseInt(matches[3])
             }
             for (var i = 0; i < this.splitCount; i++) {
-                if (this.bitWidthSplit[i] > 1)
+                // A 1-bit input is a scalar, which Verilog cannot index.
+                if (this.bitWidth == 1 && this.bitWidthSplit.join() == '1')
+                    var label = inpLabel
+                else if (this.bitWidthSplit[i] > 1)
                     var label =
                         inpLabel +
                         '[' +

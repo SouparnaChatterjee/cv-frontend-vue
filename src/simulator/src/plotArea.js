@@ -1,10 +1,10 @@
 import { simulationArea } from './simulationArea'
-import { useTimingDiagramPanelStore } from '#/store/timingDiagramPanelStore'
 import { convertors } from './utils'
 import { join, downloadDir } from '@tauri-apps/api/path';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { isTauri } from '@tauri-apps/api/core'
 import { useSimulatorMobileStore } from '#/store/simulatorMobileStore'
+import { useTimingDiagramPanelStore } from '#/store/timingDiagramPanelStore'
 import { toRefs } from 'vue'
 
 var DPR = window.devicePixelRatio || 1
@@ -112,7 +112,7 @@ const plotArea = {
     },
     // download as image
     download() {
-        if(isTauri()){
+        if (isTauri()) {
             this.downloadImageDesktop()
             return
         }
@@ -163,9 +163,17 @@ const plotArea = {
     // Setup function, called on page load
     setup() {
         this.canvas = document.getElementById('plotArea')
+        // Guard against null canvas (may be unmounted in Verilog mode)
+        if (!this.canvas) return
         if (!embed) {
             this.ctx = this.canvas.getContext('2d')
         }
+
+        // Clear any existing interval to prevent duplicates on remount
+        if (this.timeOutPlot) {
+            clearInterval(this.timeOutPlot)
+        }
+
         this.timeOutPlot = setInterval(() => {
             plotArea.plot()
         }, frameInterval)
@@ -203,7 +211,6 @@ const plotArea = {
         this.resize()
         var dangerColor = '#dc5656'
         var normalColor = '#42b983'
-        const _timingStore = useTimingDiagramPanelStore()
         this.unitUsed = Math.max(
             this.unitUsed,
             simulationArea.simulationQueue.time
@@ -211,17 +218,17 @@ const plotArea = {
         var unitUsed = this.unitUsed
         var units = this.cycleUnit
         var utilization = Math.round((unitUsed * 10000) / units) / 100
-        let logMsg = `Utilization: ${Math.round(unitUsed)} Units (${utilization}%)`
+        let logText = `Utilization: ${Math.round(unitUsed)} Units (${utilization}%)`
+        let logColor = normalColor
         if (utilization >= 90 || utilization <= 10) {
             var recommendedUnit = Math.max(20, Math.round(unitUsed * 3))
-            logMsg += ` Recommended Units: ${recommendedUnit}`
-            _timingStore.setLog(logMsg, dangerColor)
-            if (utilization >= 100) {
-                this.clear()
-                return
-            }
-        } else {
-            _timingStore.setLog(logMsg, normalColor)
+            logText += ` Recommended Units: ${recommendedUnit}`
+            logColor = dangerColor
+        }
+        useTimingDiagramPanelStore().setLog(logText, logColor)
+        if (utilization >= 100) {
+            this.clear()
+            return
         }
 
         var width = this.width
@@ -437,6 +444,17 @@ const plotArea = {
     },
     // Driver function to render and update
     plot() {
+        // Check if canvas is available (may be unmounted in Verilog mode)
+        if (!this.canvas) {
+            this.canvas = document.getElementById('plotArea')
+            if (this.canvas && !embed) {
+                this.ctx = this.canvas.getContext('2d')
+            }
+        }
+        if (!this.canvas) return
+
+        if (typeof globalScope === 'undefined' || !globalScope) return
+
         const simulatorMobileStore = useSimulatorMobileStore()
         const { showCanvas } = toRefs(simulatorMobileStore)
         if (embed) return
@@ -446,7 +464,7 @@ const plotArea = {
             showCanvas.value = false
             return
         }
-       showCanvas.value = true
+        showCanvas.value = true
 
         this.update()
         this.render()

@@ -26,13 +26,19 @@
                     type="number"
                     min="1"
                     autocomplete="off"
-                    :value="timingDiagramPanelStore.cycleUnits"
+                    v-model.number="timingDiagramPanelStore.cycleUnits"
                     @change="handleUnitsChange"
                     @paste="handleUnitsChange"
                     @keyup="handleUnitsChange"
                 />
                 {{ $t('simulator.panel_body.timing_diagram.units') }}
-                <span id="timing-diagram-log"></span>
+                <span
+                    v-if="timingDiagramPanelStore.logMessage"
+                    id="timing-diagram-log"
+                    :style="{ backgroundColor: timingDiagramPanelStore.logColor }"
+                >
+                    {{ timingDiagramPanelStore.logMessage }}
+                </span>
             </div>
             <div id="plot" ref="plotRef">
                 <canvas id="plotArea"></canvas>
@@ -67,4 +73,4 @@ onMounted(() => {
 }
 </style>
 
-<!-- TODO: input element to vue, remove remaining dom manipulation, header component -->
+<!-- TODO: header component -->

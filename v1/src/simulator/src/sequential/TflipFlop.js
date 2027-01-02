@@ -137,7 +137,8 @@ export default class TflipFlop extends CircuitElement {
         ctx.font = '20px Raleway'
         ctx.fillStyle = colors['input_text']
         ctx.textAlign = 'center'
-        fillText(ctx, this.slaveState.toString(16), xx, yy + 5)
+        fillText(ctx, 'T', xx, yy - 9, 10)
+        fillText(ctx, this.slaveState.toString(16), xx, yy + 10)
         ctx.fill()
     }
 
@@ -146,17 +147,17 @@ export default class TflipFlop extends CircuitElement {
         module TflipFlop(q, q_inv, clk, t, a_rst, pre, en);
           parameter WIDTH = 1;
           output reg [WIDTH-1:0] q, q_inv;
-          input clk, a_rst, pre, en;
-          input [WIDTH-1:0] t;
-        
+          input clk, a_rst, en;
+          input [WIDTH-1:0] t, pre;
+
           always @ (posedge clk or posedge a_rst)
             if (a_rst) begin
-              q <= 'b0;
-              q_inv <= 'b1;
+              q <= pre;
+              q_inv <= ~pre;
             end else if (en == 0) ;
             else if (t) begin
               q <= q ^ t;
-              q_inv <= ~q ^ t;
+              q_inv <= ~(q ^ t);
             end
         endmodule
         `

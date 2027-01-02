@@ -23,7 +23,7 @@
             </div>
             <span
                 v-if="simulatorMobileStore.showCanvas && timingDiagramPanelStore.logMessage"
-                class="timing-diagram-log"
+                id="timing-diagram-log"
                 :style="{ backgroundColor: timingDiagramPanelStore.logColor }"
             >
                 {{ timingDiagramPanelStore.logMessage }}

@@ -17,7 +17,7 @@ export const useTimingDiagramPanelStore = defineStore("timingDiagramPanelStore",
   const timingDiagramPanelRef = ref<HTMLElement | null>(null);
 
   const logMessage = ref("");
-  const logColor = ref("#42b983");
+  const logColor = ref("");
 
   const setLog = (message: string, color: string) => {
     logMessage.value = message;

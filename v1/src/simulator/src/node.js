@@ -148,6 +148,9 @@ var uniqueIdCounter = 10
  * @category node
  */
 export default class Node {
+    /**
+     * @param {number=} bitWidth
+     */
     constructor(x, y, type, parent, bitWidth = undefined, label = '') {
         // Should never raise, but just in case
         if (isNaN(x) || isNaN(y)) {
@@ -353,7 +356,7 @@ export default class Node {
     }
 
     /**
-     * connects but doesnt draw the wire between nodes
+     * connects but doesn't draw the wire between nodes
      */
     connectWireLess(n) {
         if (n == this) return

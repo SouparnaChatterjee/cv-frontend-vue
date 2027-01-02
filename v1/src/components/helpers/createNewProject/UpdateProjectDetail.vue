@@ -81,37 +81,17 @@
     </v-dialog>
 </template>
 
-<script lang="ts">
-import { usePromptStore } from '#/store/promptStore'
-import { useProjectStore } from '#/store/projectStore'
+<script lang="ts" setup>
 import { ref } from 'vue'
 import TextEditor from './TextEditor.vue'
+import { usePromptStore } from '#/store/promptStore'
+import { useProjectStore } from '#/store/projectStore'
 import { useAuthStore } from '#/store/authStore'
-import {
-    confirmMultiOption,
-    confirmSingleOption,
-} from '../confirmComponent/ConfirmComponent.vue'
-import { getToken } from '#/pages/simulatorHandler.vue'
+import { confirmMultiOption, confirmSingleOption } from '#/utils/confirm'
+import { getToken } from '#/utils/auth'
 
-interface dataType {
-    project: {
-        id: number
-        name: string
-    }
-}
-
-export const UpdateProjectDetail = (data: dataType) => {
-    const promptStore = usePromptStore()
-    const projectStore = useProjectStore()
-    promptStore.UpdateProjectDetail.activate = true
-    projectStore.setProjectName(data.project.name)
-    promptStore.setProjectName(data.project.name)
-    promptStore.setProjectId(data.project.id)
-}
-</script>
-
-<script lang="ts" setup>
 const promptStore = usePromptStore()
+const projectStore = useProjectStore()
 const isFullscreen = ref(false)
 const projectTypes = ref(['Public', 'Private', 'Limited access'])
 const buttonList = ref([
@@ -133,10 +113,23 @@ function toggleFullscreen() {
     isFullscreen.value = !isFullscreen.value
 }
 
+// Close the dialog and stay in the simulator without reloading the page (#1378).
+// logixProjectId makes the next save update this project instead of creating a
+// duplicate, and the URL is updated to the project's edit page.
+function stayInEditor() {
+    const projectId = promptStore.getProjectId
+    ;(window as any).logixProjectId = projectId
+    window.history.replaceState(
+        window.history.state,
+        '',
+        `/users/${useAuthStore().getUserId}/projects/${projectId}/simulator/edit`
+    )
+}
+
 function updateProjectButton(selectedOption: string) {
     promptStore.UpdateProjectDetail.activate = false
     if (selectedOption == 'cancel') {
-        window.location.href = `/simulatorvue/edit/${promptStore.getProjectId}`
+        stayInEditor()
     }
     if (selectedOption == 'openEditPage') {
         window.location.href = `/users/${useAuthStore().getUserId}/projects/${
@@ -188,7 +181,10 @@ async function successPrompt() {
             promptStore.getProjectId
         }`
     } else {
-        window.location.href = `/simulatorvue/edit/${promptStore.getProjectId}`
+        // The update just saved the new name to the server, but save() reads the
+        // name from projectStore, so sync it here or the next save reverts it.
+        projectStore.setProjectName(promptStore.getProjectName)
+        stayInEditor()
     }
 }
 

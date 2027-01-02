@@ -1,5 +1,6 @@
 <template>
    <div class="timing-diagram-panel draggable-panel" ref="timingDiagramPanelRef" id="time-Diagram">
+        <!-- Timing Diagram Panel -->
         <PanelHeader
             :header-title="$t('simulator.panel_header.timing_diagram')"
         />
@@ -13,7 +14,11 @@
                     :btn-class="button.class"
                     class="timing-diagram-panel-button"
                     :type="button.type"
-                    @click="() => { handleButtonClick(button.click) }"
+                    @click="
+                        () => {
+                            handleButtonClick(button.click)
+                        }
+                    "
                 />
                 {{ $t('simulator.panel_body.timing_diagram.one_cycle') }}
                 <input
@@ -29,7 +34,7 @@
                 {{ $t('simulator.panel_body.timing_diagram.units') }}
                 <span
                     v-if="timingDiagramPanelStore.logMessage"
-                    class="timing-diagram-log"
+                    id="timing-diagram-log"
                     :style="{ backgroundColor: timingDiagramPanelStore.logColor }"
                 >
                     {{ timingDiagramPanelStore.logMessage }}
@@ -53,7 +58,7 @@ import { useTimingDiagramPanelStore } from '#/store/timingDiagramPanelStore'
 import { setupPanelListeners, minimizePanel } from '#/simulator/src/ux'
 
 const layoutStore = useLayoutStore()
-const timingDiagramPanelStore = useTimingDiagramPanelStore()
+const timingDiagramPanelStore = useTimingDiagramPanelStore();
 
 onMounted(() => {
     layoutStore.timingDiagramPanelRef = timingDiagramPanelStore.timingDiagramPanelRef
@@ -66,13 +71,6 @@ onMounted(() => {
 .timing-diagram-panel-button {
     margin-right: 5px;
 }
-
-.timing-diagram-log {
-    display: inline-block;
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-size: 12px;
-    color: #fff;
-    margin-left: 6px;
-}
 </style>
+
+<!-- TODO: header component -->

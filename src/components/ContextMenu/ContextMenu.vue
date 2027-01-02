@@ -7,7 +7,12 @@
                 :data-index="index"
                 @click="menuItemClicked($event)"
             >
-                {{ menuOption }}
+                {{
+                    $t(
+                        'simulator.panel_body.context_menu.' +
+                            menuOption.toLocaleLowerCase().replace(' ', '_')
+                    )
+                }}
             </li>
         </ul>
     </div>
@@ -42,7 +47,7 @@ export default {
         }
     },
 
-    // Lifecycle hook on mounted - dont initially display the context menu
+    // Lifecycle hook on mounted - don't initially display the context menu
     mounted() {
         this.hideContextMenu()
     },
@@ -53,7 +58,7 @@ export default {
             setTimeout(() => {
                 el.style = 'visibility:hidden;'
                 this.ctxPos.visible = false
-            }, 200) // Hide after 2 sec
+            }, 200) // Hide after 0.2 sec
         },
         menuItemClicked(event) {
             this.hideContextMenu()

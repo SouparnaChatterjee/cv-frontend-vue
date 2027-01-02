@@ -17,13 +17,13 @@
             variant="text"
             color="white"
           >
-            <v-icon icon="mdi-arrow-right" size="large"></v-icon>
+            <v-icon icon="mdi-close" size="large"></v-icon>
           </v-btn>
         </div>
 
         <v-list-item
           class="list-item-avatar"
-          :prepend-avatar="authStore.getUserAvatar"
+          :prepend-avatar="authStore.getUserAvatar === 'default' ? undefined : authStore.getUserAvatar"
           :prepend-icon="
             authStore.getUserAvatar === 'default' ? 'mdi-account-circle-outline' : undefined
           "
@@ -41,8 +41,8 @@
             variant="outlined"
             hide-details
             single-line
-            color="white"
             bg-color="rgba(255, 255, 255, 0.1)"
+            :menu-props="{ contentClass: 'locale-menu' }"
           ></v-select>
         </v-list-item>
 
@@ -288,9 +288,10 @@ async function handleAuthSubmit() {
   isLoading.value = true
 
   try {
+    const apiBase = import.meta.env.VITE_API_BASE_URL ?? ''
     const url = isLoginMode.value
-      ? 'http://localhost:4000/api/v1/auth/login'
-      : 'http://localhost:4000/api/v1/auth/signup'
+      ? `${apiBase}/api/v1/auth/login`
+      : `${apiBase}/api/v1/auth/signup`
 
     const body = isLoginMode.value
       ? { email: email.value, password: password.value }

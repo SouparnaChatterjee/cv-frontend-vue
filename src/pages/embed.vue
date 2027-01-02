@@ -95,13 +95,16 @@
                     <div v-if="hasClockTime">
                         Time:
                         <input
-                            v-model="timePeriod"
+                            ref="timeInput"
+                            :value="timePeriod"
                             class="objectPropertyAttributeEmbed embed-time-input"
                             min="50"
                             type="number"
                             style="width: 48px"
                             step="10"
                             name="changeClockTime"
+                            @change="onTimePeriodChange"
+                            @focus="($event.target as HTMLInputElement).value = String(simulationArea.timePeriod)"
                         />
                     </div>
                     <div v-if="hasClockTime">
@@ -164,7 +167,14 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onBeforeMount, onMounted, watch, computed } from 'vue'
+import {
+    ref,
+    onBeforeMount,
+    onMounted,
+    onBeforeUnmount,
+    watch,
+    computed,
+} from 'vue'
 import { useRoute } from 'vue-router'
 import { simulationArea, changeClockTime } from '#/simulator/src/simulationArea'
 import {
@@ -191,10 +201,21 @@ import { THEME, ThemeType } from '#/assets/constants/theme'
 // <% end %>
 const route = useRoute()
 const timePeriod = ref(simulationArea.timePeriod)
+const timeInput = ref<HTMLInputElement | null>(null)
 const clockEnabled = ref(simulationArea.clockEnabled)
 
 // Embed user preferences
-const theme = computed(() => route.query.theme);
+const selectedEmbedTheme = computed(() => {
+    const themeValue = route.query.theme;
+
+    if (typeof themeValue !== 'string') {
+        return THEME.default;
+    }
+
+    return Object.hasOwn(THEME, themeValue)
+    ? THEME[themeValue as keyof ThemeType]
+    : THEME.default;
+});
 const hasDisplayTitle = computed(() => route.query.display_title ? route.query.display_title === 'true' : false);
 const hasClockTime = computed(() => route.query.clock_time ? route.query.clock_time === 'true' : true);
 const hasFullscreen = computed(() => route.query.fullscreen ? route.query.fullscreen === 'true' : true);
@@ -206,7 +227,16 @@ const selectedTheme = computed(() => localStorage.getItem('theme'));
 //     simulationArea.timePeriod = val
 // })
 
-watch(timePeriod, (val) => {
+// T key and project loading change the period outside this component
+function syncTimePeriod() {
+    timePeriod.value = simulationArea.timePeriod
+    if (timeInput.value) {
+        timeInput.value.value = String(simulationArea.timePeriod)
+    }
+}
+
+function onTimePeriodChange(event: Event) {
+    const val = Number((event.target as HTMLInputElement).value)
     scheduleUpdate()
     updateCanvasSet(true)
     wireToBeCheckedSet(1)
@@ -216,10 +246,17 @@ watch(timePeriod, (val) => {
     ) {
         prevPropertyObjSet('changeClockTime') || prevPropertyObjGet()
     } else {
-        if (val < 50) val = 50
-        changeClockTime(val)
+        // don't restart the timer if nothing changes
+        if (Number(val) !== simulationArea.timePeriod) {
+            changeClockTime(val)
+        }
+        // show the applied period, even if Vue sees no model change
+        timePeriod.value = simulationArea.timePeriod
+        if (timeInput.value) {
+            timeInput.value.value = String(simulationArea.timePeriod)
+        }
     }
-})
+}
 
 watch(clockEnabled, (val) => {
     scheduleUpdate()
@@ -246,13 +283,17 @@ onBeforeMount(() => {
 })
 
 onMounted(() => {
-    const themeValue = theme?.value as string;
-    updateThemeForStyle(THEME[themeValue as keyof ThemeType]);
+    updateThemeForStyle(selectedEmbedTheme.value);
 })
 
 onMounted(() => {
+    window.addEventListener('clockPeriodChanged', syncTimePeriod)
     startListeners()
     setup()
+})
+
+onBeforeUnmount(() => {
+    window.removeEventListener('clockPeriodChanged', syncTimePeriod)
 })
 
 function zoomInEmbed() {
